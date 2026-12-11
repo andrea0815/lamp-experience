@@ -103,7 +103,7 @@ export default function LampLight({ anchor, debug, beam, settings, color, bright
 
   return (
     <>
-      <spotLight ref={light} castShadow intensity={0} distance={5} angle={0.8} penumbra={0.65} decay={2} shadow-bias={-0.0005} />
+      <spotLight ref={light} castShadow intensity={0} distance={5} angle={0.8} penumbra={0.65} decay={2} shadow-bias={-0.0005} shadow-camera-far={50} />
       <primitive object={target} />
       <mesh ref={beamMesh} geometry={geometry} raycast={() => null}>
         <shaderMaterial ref={beamMaterial} vertexShader={lightBeamVertexShader} fragmentShader={lightBeamFragmentShader} uniforms={uniforms} transparent blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} fog={false} />

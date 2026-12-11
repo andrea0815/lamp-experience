@@ -213,4 +213,11 @@
     color: var(--color-creme-100);
     cursor: grabbing;
   }
+
+  .selected-joint-dom {
+    color: var(--color-creme-100);
+    font-family: var(--font-base);
+    font-size: 18px;
+    white-space: nowrap;
+  }
 }

@@ -1,9 +1,10 @@
 import { useLayoutEffect } from 'react'
 import * as THREE from 'three'
-import { applyLampShadeFade } from '../../../shaders/lampShade'
 
 export default function useLampMaterials(scene: THREE.Object3D) {
   useLayoutEffect(() => {
+    const restoreMaterials: Array<() => void> = []
+
     scene.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return
 
@@ -17,13 +18,16 @@ export default function useLampMaterials(scene: THREE.Object3D) {
         return
       }
 
-      object.castShadow = object.name !== 'Lamp_Bulb'
-      object.receiveShadow = true
+      const isLampBulb = object.name === 'Lamp_Bulb'
+      object.castShadow = !isLampBulb
+      object.receiveShadow = !isLampBulb
 
-      const needsTwoSidedMaterial = object.name === 'Lamp_Shade_Glass' || object.name === 'Lamp_Bulb'
+      const isLampShade = object.name === 'Lamp_Shade_Glass'
+      const needsTwoSidedMaterial = isLampShade || isLampBulb
       if (!needsTwoSidedMaterial) return
 
-      const source = Array.isArray(object.material) ? object.material : [object.material]
+      const originalMaterial = object.material
+      const source = Array.isArray(originalMaterial) ? originalMaterial : [originalMaterial]
       const materials = source.map((material) => {
         const clone = material.clone()
         clone.side = THREE.DoubleSide
@@ -32,12 +36,15 @@ export default function useLampMaterials(scene: THREE.Object3D) {
         clone.opacity = 1
         clone.depthWrite = true
 
-        if (object.name === 'Lamp_Shade_Glass' && clone instanceof THREE.MeshStandardMaterial) {
-          applyLampShadeFade(clone, object.geometry, { fadeStart: 0, fadeEnd: 1 })
-        }
         return clone
       })
-      object.material = Array.isArray(object.material) ? materials : materials[0]
+      object.material = Array.isArray(originalMaterial) ? materials : materials[0]
+      restoreMaterials.push(() => {
+        object.material = originalMaterial
+        materials.forEach((material) => material.dispose())
+      })
     })
+
+    return () => restoreMaterials.forEach((restore) => restore())
   }, [scene])
 }

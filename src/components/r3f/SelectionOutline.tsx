@@ -17,7 +17,7 @@ const MATCHERS: Record<string, (name: string) => boolean> = {
 const normalize = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 export default function SelectionOutline({ selectedJoint }: { selectedJoint: string | null }) {
-  const { camera, gl, scene, size } = useThree()
+  const { camera, gl, scene, size, viewport } = useThree()
   const { composer, outline } = useMemo(() => {
     const nextComposer = new EffectComposer(gl)
     const nextOutline = new OutlinePass(new THREE.Vector2(size.width, size.height), scene, camera)
@@ -44,11 +44,14 @@ export default function SelectionOutline({ selectedJoint }: { selectedJoint: str
   }, [outline, scene, selectedJoint])
 
   useEffect(() => {
-    composer.setPixelRatio(gl.getPixelRatio())
+    composer.setPixelRatio(viewport.dpr)
     composer.setSize(size.width, size.height)
-    return () => composer.dispose()
-  }, [composer, gl, size.height, size.width])
+  }, [composer, size.height, size.width, viewport.dpr])
 
-  useFrame(() => composer.render(), 1)
+  useEffect(() => () => composer.dispose(), [composer])
+
+  useFrame(() => {
+    if (!gl.getContext().isContextLost()) composer.render()
+  }, 1)
   return null
 }

@@ -1,10 +1,11 @@
-import { useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { LAMP_JOINTS, PENDULUM_BONE, type PendulumSettings } from '../../../config/lamp'
 
 const LOCAL_DOWN = new THREE.Vector3(0, 1, 0)
 const WORLD_DOWN = new THREE.Vector3(0, -1, 0)
+const RESUME_GAP_SECONDS = 0.25
 
 function fitAngleToLimits(angle: number, min: number, max: number, current: number) {
   const candidates = [angle - Math.PI * 2, angle, angle + Math.PI * 2]
@@ -21,7 +22,9 @@ export default function useLampRigAnimation(
   jointValues: Record<string, number>,
   pendulum: PendulumSettings,
 ) {
+  const canvas = useThree((state) => state.gl.domElement)
   const powerLevel = useRef(0)
+  const syncPowerJoint = useRef(true)
   const loopedAngles = useRef<Record<string, number>>({})
   const pendulumAngle = useRef(0)
   const pendulumVelocity = useRef(0)
@@ -38,8 +41,27 @@ export default function useLampRigAnimation(
   const projectedDown = useMemo(() => new THREE.Vector3(), [])
   const cross = useMemo(() => new THREE.Vector3(), [])
 
+  useEffect(() => {
+    const syncOnResume = () => {
+      if (!document.hidden) syncPowerJoint.current = true
+    }
+
+    document.addEventListener('visibilitychange', syncOnResume)
+    window.addEventListener('focus', syncOnResume)
+    window.addEventListener('pageshow', syncOnResume)
+    canvas.addEventListener('webglcontextrestored', syncOnResume)
+    return () => {
+      document.removeEventListener('visibilitychange', syncOnResume)
+      window.removeEventListener('focus', syncOnResume)
+      window.removeEventListener('pageshow', syncOnResume)
+      canvas.removeEventListener('webglcontextrestored', syncOnResume)
+    }
+  }, [canvas])
+
   useFrame((_, frameDelta) => {
     const delta = Math.min(frameDelta, 0.05)
+    const syncSwitch = syncPowerJoint.current || frameDelta >= RESUME_GAP_SECONDS
+    syncPowerJoint.current = false
     powerLevel.current = THREE.MathUtils.damp(powerLevel.current, power ? 1 : 0, 6, delta)
 
     LAMP_JOINTS.forEach((constraint) => {
@@ -59,7 +81,7 @@ export default function useLampRigAnimation(
       axis.set(constraint.axis === 'x' ? 1 : 0, constraint.axis === 'y' ? 1 : 0, constraint.axis === 'z' ? 1 : 0)
       offset.setFromAxisAngle(axis, THREE.MathUtils.degToRad(value))
       target.copy(rest).multiply(offset)
-      if (constraint.isLooping) joint.quaternion.copy(target)
+      if (constraint.isLooping || (constraint.drivenByPower && syncSwitch)) joint.quaternion.copy(target)
       else joint.quaternion.slerp(target, 1 - Math.exp(-10 * delta))
     })
 
